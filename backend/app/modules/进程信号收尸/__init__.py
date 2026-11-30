@@ -86,30 +86,11 @@ def 登记进程(c: sqlite3.Connection, 进程号: str, 名: str, 父进程号: 
 
 
 def 投递信号(c: sqlite3.Connection, 目标进程号: str, 信号名: str) -> dict:
-    ts = 现在()
-    p = c.execute("SELECT * FROM 进程树 WHERE 进程号=?", (目标进程号,)).fetchone()
-    if p is None:
-        raise 收尸异常(f"目标 {目标进程号} 不在树")
-    if p["态"] in ("僵尸", "已收"):
-        raise 收尸异常(f"目标态={p['态']} 拒投递")
-    掩 = (p["信号掩码"] or "").split(",") if p["信号掩码"] else []
-    掩 = [x for x in 掩 if x]
-    if 信号名 in 掩 and 信号名 not in ("SIGKILL", "SIGSTOP"):
-        令号 = "SIG-" + uuid.uuid4().hex[:10]
-        with 事务(c):
-            c.execute(
-                "INSERT INTO 信号廊(令号,目标进程号,信号名,状态,投递时,说明) VALUES(?,?,?,'掩码忽略',?,?)",
-                (令号, 目标进程号, 信号名, ts, "命中掩码"),
-            )
-        return {"ok": True, "令号": 令号, "状态": "掩码忽略"}
-    令号 = "SIG-" + uuid.uuid4().hex[:10]
-    with 事务(c):
-        c.execute(
-            "INSERT INTO 信号廊(令号,目标进程号,信号名,状态,投递时,说明) VALUES(?,?,?,'已投递',?,?)",
-            (令号, 目标进程号, 信号名, ts, ""),
-        )
-        c.execute("UPDATE 进程树 SET 更新时=? WHERE 进程号=?", (ts, 目标进程号))
-    return {"ok": True, "令号": 令号, "状态": "已投递"}
+    # 单一道真：投递统一走信号队列溢出的同票投递（成功令与队列物化同票）。
+    # 延迟导入避免与信号队列溢出模块的顶层依赖成环。
+    from app.modules import 信号队列溢出
+
+    return 信号队列溢出.同票投递(c, 目标进程号, 信号名)
 
 
 def 标记退出(c: sqlite3.Connection, 进程号: str, 退出码: int = 0) -> dict:
@@ -248,13 +229,16 @@ def 总览(c: sqlite3.Connection) -> dict:
 
 def 演示复位(c: sqlite3.Connection) -> dict:
     from app.seed import STUBS, 建表
+    from app.modules import 信号队列溢出
 
     c.executescript(建表)
     初始化(c)
+    信号队列溢出.初始化(c)
     if c.in_transaction:
         c.commit()
-    for t in ("收尸账", "收割队列", "退出账", "信号廊"):
+    for t in ("收尸账", "收割队列", "退出账", "信号廊", "信号队列", "冻结戳", "上限审计"):
         c.execute(f"DELETE FROM {t}")
+    信号队列溢出.设故障("半截入队", False)
     c.execute("DELETE FROM 进程树 WHERE 进程号 != '1'")
     c.execute(
         "UPDATE 进程树 SET 态='运行', 父进程号='', 更新时=? WHERE 进程号='1'",

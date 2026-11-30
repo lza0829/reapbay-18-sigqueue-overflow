@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from app.db import 连接
-from app.modules import 进程信号收尸
+from app.modules import 信号队列溢出, 进程信号收尸
 
 STUBS = [
     "信号掩码继承",
@@ -40,6 +40,28 @@ CREATE TABLE IF NOT EXISTS 信号廊 (
   信号名 TEXT NOT NULL,
   状态 TEXT NOT NULL DEFAULT '在途',
   投递时 TEXT NOT NULL,
+  说明 TEXT NOT NULL DEFAULT '',
+  原因码 TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS 信号队列 (
+  令号 TEXT PRIMARY KEY,
+  目标进程号 TEXT NOT NULL,
+  信号名 TEXT NOT NULL,
+  入队时 TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS IX_信号队列_进程 ON 信号队列(目标进程号);
+CREATE TABLE IF NOT EXISTS 冻结戳 (
+  戳号 TEXT PRIMARY KEY,
+  目标进程号 TEXT NOT NULL,
+  令号 TEXT NOT NULL,
+  原因码 TEXT NOT NULL,
+  打戳时 TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS IX_冻结戳_进程 ON 冻结戳(目标进程号);
+CREATE TABLE IF NOT EXISTS 上限审计 (
+  审号 TEXT PRIMARY KEY,
+  拟改上限 INTEGER NOT NULL,
+  拒绝时 TEXT NOT NULL,
   说明 TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS 退出账 (
@@ -71,6 +93,7 @@ def 初始化库() -> None:
     c = 连接()
     c.executescript(建表)
     进程信号收尸.初始化(c)
+    信号队列溢出.初始化(c)
     for 名 in STUBS:
         c.execute("INSERT OR IGNORE INTO 空桩(名,状态) VALUES(?, '空桩')", (名,))
     c.commit()

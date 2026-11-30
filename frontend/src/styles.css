@@ -210,6 +210,33 @@ body {
 .表 .跑 { color: var(--ok); }
 .表 .通 { color: var(--ok); font-weight: 600; }
 .表 .拒 { color: var(--bad); font-weight: 600; }
+
+/* 蓝冻结灯与绿成功灯分色：满员拒时成功灯灭，仅蓝灯亮 */
+.灯 {
+  display: inline-block;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  border: 1px solid var(--line);
+}
+.灯.蓝灯 { color: #dfe8ff; background: rgba(74, 144, 255, 0.22); border-color: #4a90ff; }
+.灯.绿灯 { color: #06281c; background: var(--ok); border-color: var(--ok); }
+.灯.灭 { color: var(--mute); background: transparent; }
+.拒底 { border-color: var(--bad); color: #ffd9d0; }
+.通底 { border-color: var(--ok); color: #c9f5e3; }
+
+/* 待投徽标：取队长/硬上限真实行数，不用进度条像素冒充水位 */
+.徽 {
+  display: inline-block;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  border: 1px solid var(--line);
+  color: var(--violet);
+}
+.徽.满 { color: #ffd9d0; border-color: var(--bad); background: rgba(255, 107, 74, 0.16); }
 .节题 {
   font-family: var(--display);
   font-size: 1.05rem;
